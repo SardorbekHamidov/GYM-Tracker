@@ -1,5 +1,6 @@
 package com.sardorbek.gymtracker
 
+import androidx.compose.ui.graphics.asImageBitmap
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Bundle
@@ -366,7 +367,17 @@ private fun TodayScreen(
     photoPath: String, refresh: Int
 ) {
     var expanded by remember(selectedDay) { mutableIntStateOf(-1) }
-    var weightInputs by remember(selectedDay, refresh) { mutableStateOf((0 until day.exercises.size).associateWith { prefs.getString("weight_${selectedDay}_$it", "") ?: "" }) }
+    var beforeWeights by remember(selectedDay, refresh) {
+    mutableStateOf((0 until day.exercises.size).associateWith {
+        prefs.getString("before_${selectedDay}_$it", "") ?: ""
+    })
+}
+
+var afterWeights by remember(selectedDay, refresh) {
+    mutableStateOf((0 until day.exercises.size).associateWith {
+        prefs.getString("after_${selectedDay}_$it", "") ?: ""
+    })
+}
     val groups = day.exercises.groupBy { it.group }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
