@@ -1,14 +1,15 @@
 package com.sardorbek.gymtracker
 
-import androidx.compose.ui.graphics.asImageBitmap
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,7 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,8 +48,15 @@ private data class Exercise(
 
 private data class DayPlan(val day: Int, val title: String, val focus: String, val exercises: List<Exercise>)
 
-private fun ex(name: String, machine: String, sets: Int, reps: String, description: String, tip: String, group: String = "Asosiy") =
-    Exercise(name, machine, sets, reps, description, tip, group)
+private fun ex(
+    name: String,
+    machine: String,
+    sets: Int,
+    reps: String,
+    description: String,
+    tip: String,
+    group: String = "Asosiy"
+) = Exercise(name, machine, sets, reps, description, tip, group)
 
 private val plan = listOf(
     DayPlan(1, "Orqa", "Orqa mushaklari va gavda nazorati", listOf(
@@ -178,7 +188,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 
 @Composable
 private fun GymTrackerApp() {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("gym_tracker_v2", Context.MODE_PRIVATE) }
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
     var tab by remember { mutableStateOf(Tab.HOME) }
@@ -188,10 +198,15 @@ private fun GymTrackerApp() {
     var finishTime by remember { mutableLongStateOf(prefs.getLong("finish_time", 0L)) }
     var photoPath by remember { mutableStateOf(prefs.getString("finish_photo", "") ?: "") }
     var refresh by remember { mutableIntStateOf(0) }
+
     val today = plan[selectedDay - 1]
     val doneCount = remember(refresh) { (1..12).count { prefs.getBoolean("done_$it", false) } }
     val totalMs = remember(refresh) { (1..12).sumOf { prefs.getLong("duration_$it", 0L) } }
-    val todayMs = if (sessionStarted && startTime > 0) System.currentTimeMillis() - startTime else prefs.getLong("duration_$selectedDay", 0L)
+    val todayMs = if (sessionStarted && startTime > 0) {
+        System.currentTimeMillis() - startTime
+    } else {
+        prefs.getLong("duration_$selectedDay", 0L)
+    }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap: Bitmap? ->
         if (bitmap != null) {
@@ -203,22 +218,32 @@ private fun GymTrackerApp() {
         }
     }
 
-    val colors = if (dark) darkColorScheme(
-        primary = Color(0xFF7DE7F5), secondary = Color(0xFFB8A1FF),
-        background = Color(0xFF080E20), surface = Color(0xFF18213A),
-        onBackground = Color(0xFFF4F6FF), onSurface = Color(0xFFF4F6FF)
-    ) else lightColorScheme(
-        primary = Color(0xFF315FEA), secondary = Color(0xFF7C4DFF),
-        background = Color(0xFFF1F5FF), surface = Color(0xFFFFFFFF),
-        onBackground = Color(0xFF10182D), onSurface = Color(0xFF10182D)
-    )
+    val colors = if (dark) {
+        darkColorScheme(
+            primary = Color(0xFF7DE7F5),
+            secondary = Color(0xFFB8A1FF),
+            background = Color(0xFF080E20),
+            surface = Color(0xFF18213A),
+            onBackground = Color(0xFFF4F6FF),
+            onSurface = Color(0xFFF4F6FF)
+        )
+    } else {
+        lightColorScheme(
+            primary = Color(0xFF315FEA),
+            secondary = Color(0xFF7C4DFF),
+            background = Color(0xFFF1F5FF),
+            surface = Color(0xFFFFFFFF),
+            onBackground = Color(0xFF10182D),
+            onSurface = Color(0xFF10182D)
+        )
+    }
 
     MaterialTheme(colorScheme = colors) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)) {
-                    Tab.values().forEach { item ->
+                    Tab.entries.forEach { item ->
                         NavigationBarItem(
                             selected = tab == item,
                             onClick = { tab = item },
@@ -232,29 +257,39 @@ private fun GymTrackerApp() {
             Box(Modifier.fillMaxSize().padding(padding)) {
                 when (tab) {
                     Tab.HOME -> HomeScreen(
-                        doneCount = doneCount, selectedDay = selectedDay,
+                        doneCount = doneCount,
                         onDay = { selectedDay = it; tab = Tab.TODAY },
-                        dark = dark, onTheme = { dark = !dark; prefs.edit().putBoolean("dark", dark).apply() }
+                        dark = dark,
+                        onTheme = { dark = !dark; prefs.edit().putBoolean("dark", dark).apply() }
                     )
                     Tab.PROGRESS -> ProgressScreen(doneCount, totalMs, todayMs, sessionStarted, startTime, finishTime)
                     Tab.TODAY -> TodayScreen(
-                        day = today, selectedDay = selectedDay, prefs = prefs,
-                        started = sessionStarted, startTime = startTime, finishTime = finishTime,
+                        day = today,
+                        selectedDay = selectedDay,
+                        prefs = prefs,
+                        started = sessionStarted,
+                        startTime = startTime,
+                        finishTime = finishTime,
                         onStart = {
                             if (!sessionStarted) {
                                 startTime = System.currentTimeMillis()
                                 sessionStarted = true
-                                prefs.edit().putBoolean("session_started", true).putLong("start_time", startTime).apply()
+                                prefs.edit()
+                                    .putBoolean("session_started", true)
+                                    .putLong("start_time", startTime)
+                                    .apply()
                             }
                         },
                         onFinish = {
                             val end = System.currentTimeMillis()
                             finishTime = end
                             val duration = if (startTime > 0) end - startTime else 0L
-                            prefs.edit().putBoolean("session_started", false)
+                            prefs.edit()
+                                .putBoolean("session_started", false)
                                 .putLong("finish_time", end)
                                 .putLong("duration_$selectedDay", duration)
-                                .putBoolean("done_$selectedDay", true).apply()
+                                .putBoolean("done_$selectedDay", true)
+                                .apply()
                             sessionStarted = false
                             refresh++
                             camera.launch(null)
@@ -264,7 +299,8 @@ private fun GymTrackerApp() {
                         refresh = refresh
                     )
                     Tab.PROFILE -> ProfileScreen(prefs, dark, onTheme = {
-                        dark = it; prefs.edit().putBoolean("dark", it).apply()
+                        dark = it
+                        prefs.edit().putBoolean("dark", it).apply()
                     })
                 }
             }
@@ -279,12 +315,17 @@ private fun GlassCard(modifier: Modifier = Modifier, content: @Composable Column
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) { Column(Modifier.padding(16.dp), content = content) }
+    ) {
+        Column(Modifier.padding(16.dp), content = content)
+    }
 }
 
 @Composable
-private fun HomeScreen(doneCount: Int, selectedDay: Int, onDay: (Int) -> Unit, dark: Boolean, onTheme: () -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+private fun HomeScreen(doneCount: Int, onDay: (Int) -> Unit, dark: Boolean, onTheme: () -> Unit) {
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -292,7 +333,9 @@ private fun HomeScreen(doneCount: Int, selectedDay: Int, onDay: (Int) -> Unit, d
                     Text("Bugun o‘zingga sarmoya qil.", fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     Text("12 mashg‘ulotlik dastur", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
                 }
-                IconButton(onClick = onTheme) { Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "Mavzuni almashtirish") }
+                IconButton(onClick = onTheme) {
+                    Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "Mavzuni almashtirish")
+                }
             }
         }
         item {
@@ -306,10 +349,16 @@ private fun HomeScreen(doneCount: Int, selectedDay: Int, onDay: (Int) -> Unit, d
         }
         item { Text("12 kunlik reja", fontWeight = FontWeight.Bold, fontSize = 19.sp) }
         items(plan) { p ->
-            val isDone = doneCount >= 0 && false // state marker is displayed by progress summary
-            Card(onClick = { onDay(p.day) }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Card(
+                onClick = { onDay(p.day) },
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = .15f)), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = .15f)),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(p.day.toString().padStart(2, '0'), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.width(12.dp))
@@ -333,7 +382,13 @@ private fun ProgressScreen(done: Int, totalMs: Long, todayMs: Long, started: Boo
             Text("Mashg‘ulotlaring vaqt bo‘yicha statistikasi", color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
         }
         item { StatCard("Umumiy mashg‘ulot vaqti", formatDuration(totalMs), Icons.Default.Timer) }
-        item { StatCard("Bugungi mashg‘ulot vaqti", if (started) formatDuration(System.currentTimeMillis() - start) else formatDuration(todayMs), Icons.Default.Today) }
+        item {
+            StatCard(
+                "Bugungi mashg‘ulot vaqti",
+                if (started && start > 0) formatDuration(System.currentTimeMillis() - start) else formatDuration(todayMs),
+                Icons.Default.Today
+            )
+        }
         item { StatCard("Bajarilgan mashg‘ulotlar", "$done / 12", Icons.Default.CheckCircle) }
         item {
             GlassCard(Modifier.fillMaxWidth()) {
@@ -361,24 +416,27 @@ private fun StatCard(title: String, value: String, icon: ImageVector) {
 
 @Composable
 private fun TodayScreen(
-    day: DayPlan, selectedDay: Int, prefs: android.content.SharedPreferences,
-    started: Boolean, startTime: Long, finishTime: Long,
-    onStart: () -> Unit, onFinish: () -> Unit, onPhoto: () -> Unit,
-    photoPath: String, refresh: Int
+    day: DayPlan,
+    selectedDay: Int,
+    prefs: android.content.SharedPreferences,
+    started: Boolean,
+    startTime: Long,
+    finishTime: Long,
+    onStart: () -> Unit,
+    onFinish: () -> Unit,
+    onPhoto: () -> Unit,
+    photoPath: String,
+    refresh: Int
 ) {
     var expanded by remember(selectedDay) { mutableIntStateOf(-1) }
     var beforeWeights by remember(selectedDay, refresh) {
-    mutableStateOf((0 until day.exercises.size).associateWith {
-        prefs.getString("before_${selectedDay}_$it", "") ?: ""
-    })
-}
-
-var afterWeights by remember(selectedDay, refresh) {
-    mutableStateOf((0 until day.exercises.size).associateWith {
-        prefs.getString("after_${selectedDay}_$it", "") ?: ""
-    })
-}
+        mutableStateOf((day.exercises.indices).associateWith { prefs.getString("before_${selectedDay}_$it", "") ?: "" })
+    }
+    var afterWeights by remember(selectedDay, refresh) {
+        mutableStateOf((day.exercises.indices).associateWith { prefs.getString("after_${selectedDay}_$it", "") ?: "" })
+    }
     val groups = day.exercises.groupBy { it.group }
+
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Bugungi mashq", fontSize = 27.sp, fontWeight = FontWeight.Bold)
@@ -390,20 +448,38 @@ var afterWeights by remember(selectedDay, refresh) {
                 Text("Boshlanish: ${if (startTime > 0) dateTime(startTime) else "Hali boshlanmagan"}", fontSize = 12.sp)
                 Text("Tugash: ${if (finishTime > 0) dateTime(finishTime) else "Hali yakunlanmagan"}", fontSize = 12.sp)
                 Button(onClick = onStart, enabled = !started, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(if (started) "Mashg‘ulot davom etmoqda" else "Mashg‘ulotni boshlash")
+                    Icon(Icons.Default.PlayArrow, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (started) "Mashg‘ulot davom etmoqda" else "Mashg‘ulotni boshlash")
                 }
-                Button(onClick = onFinish, enabled = started, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)) {
-                    Icon(Icons.Default.Flag, null); Spacer(Modifier.width(6.dp)); Text("Mashg‘ulotni tugatish va suratga olish")
+                Button(
+                    onClick = onFinish,
+                    enabled = started,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                ) {
+                    Icon(Icons.Default.Flag, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Mashg‘ulotni tugatish va suratga olish")
                 }
                 if (photoPath.isNotBlank() && File(photoPath).exists()) {
-                    Text("Saqlangan yakuniy surat", fontWeight = FontWeight.Bold)
-                    androidx.compose.foundation.Image(
-                        bitmap = androidx.compose.ui.graphics.asImageBitmap(android.graphics.BitmapFactory.decodeFile(photoPath)),
-                        contentDescription = "Mashg‘ulotdan keyingi surat",
-                        modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp))
-                    )
+                    val imageBitmap = remember(photoPath, refresh) {
+                        BitmapFactory.decodeFile(photoPath)?.asImageBitmap()
+                    }
+                    if (imageBitmap != null) {
+                        Text("Saqlangan yakuniy surat", fontWeight = FontWeight.Bold)
+                        Image(
+                            bitmap = imageBitmap,
+                            contentDescription = "Mashg‘ulotdan keyingi surat",
+                            modifier = Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp))
+                        )
+                    }
                 } else {
-                    OutlinedButton(onClick = onPhoto, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.PhotoCamera, null); Spacer(Modifier.width(6.dp)); Text("Kamera orqali suratga olish") }
+                    OutlinedButton(onClick = onPhoto, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.PhotoCamera, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Kamera orqali suratga olish")
+                    }
                 }
             }
         }
@@ -446,9 +522,11 @@ var afterWeights by remember(selectedDay, refresh) {
                                 )
                             }
                             if (expanded == index) {
-                                Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp))
-                                    .background(Brush.linearGradient(listOf(Color(0xFF123B67), Color(0xFF563B8D), Color(0xFF147E91)))),
-                                    contentAlignment = Alignment.Center) {
+                                Box(
+                                    Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp))
+                                        .background(Brush.linearGradient(listOf(Color(0xFF123B67), Color(0xFF563B8D), Color(0xFF147E91)))),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Icon(Icons.Default.FitnessCenter, null, tint = Color.White, modifier = Modifier.size(34.dp))
                                         Text("Mashq harakati: ${exercise.name}", color = Color.White, fontWeight = FontWeight.Bold)
@@ -457,7 +535,11 @@ var afterWeights by remember(selectedDay, refresh) {
                                 Text("Trenajyor: ${exercise.machine}", fontWeight = FontWeight.SemiBold)
                                 Text("Bajarish tavsifi: ${exercise.description}")
                                 Text("Texnika eslatmasi: ${exercise.formTip}", color = MaterialTheme.colorScheme.primary)
-                                Text("Vaznni faqat texnikani buzmasdan boshqara oladigan darajada tanlang. Og‘riq bo‘lsa to‘xtang.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
+                                Text(
+                                    "Vaznni faqat texnikani buzmasdan boshqara oladigan darajada tanlang. Og‘riq bo‘lsa to‘xtang.",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f)
+                                )
                             }
                         }
                     }
@@ -475,6 +557,7 @@ private fun ProfileScreen(prefs: android.content.SharedPreferences, dark: Boolea
     var height by remember { mutableStateOf(prefs.getString("profile_height", "") ?: "") }
     var weight by remember { mutableStateOf(prefs.getString("profile_weight", "") ?: "") }
     var saved by remember { mutableStateOf(false) }
+
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Profil", fontSize = 27.sp, fontWeight = FontWeight.Bold)
@@ -487,8 +570,12 @@ private fun ProfileScreen(prefs: android.content.SharedPreferences, dark: Boolea
                 OutlinedTextField(height, { height = it }, label = { Text("Bo‘y (cm)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(weight, { weight = it }, label = { Text("Vazn (kg)") }, modifier = Modifier.fillMaxWidth())
                 Button(onClick = {
-                    prefs.edit().putString("profile_name", name).putString("profile_age", age)
-                        .putString("profile_height", height).putString("profile_weight", weight).apply()
+                    prefs.edit()
+                        .putString("profile_name", name)
+                        .putString("profile_age", age)
+                        .putString("profile_height", height)
+                        .putString("profile_weight", weight)
+                        .apply()
                     saved = true
                 }, modifier = Modifier.fillMaxWidth()) { Text("Profilni saqlash") }
                 if (saved) Text("Ma’lumotlar saqlandi", color = MaterialTheme.colorScheme.primary)
@@ -504,7 +591,11 @@ private fun ProfileScreen(prefs: android.content.SharedPreferences, dark: Boolea
             }
         }
         item {
-            Text("Maxfiylik: profil, qaydlar va suratlar hozircha faqat shu qurilmada saqlanadi. Ilovani o‘chirishdan oldin kerakli rasmlarni zaxiralang.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
+            Text(
+                "Maxfiylik: profil, qaydlar va suratlar hozircha faqat shu qurilmada saqlanadi. Ilovani o‘chirishdan oldin kerakli rasmlarni zaxiralang.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = .65f)
+            )
         }
     }
 }
